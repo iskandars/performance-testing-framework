@@ -12,3 +12,10 @@ compress-buildlog
 groovy-postbuild
 antisamy-markup-formatter
 ssh-slaves
+workflow-aggregator
+pipeline-model-definition
+sonar
+workflow-cps
+workflow-job
+workflow-scm-step
+copyartifact

@@ -4,7 +4,7 @@ services:
      container_name: grafana
      links:
        - influxdb:influxdb
-     image: grafana/grafana
+     image: grafana/grafana:8.3.3
      build: ./grafana
      user: "104"
      ports:
@@ -21,7 +21,7 @@ services:
        - grafana-conf:/etc/grafana/
      restart: always 
    influxdb:
-     image: influxdb
+     image: influxdb:1.8
      build: ./influxdb
      container_name: influxdb
      volumes:
@@ -32,69 +32,78 @@ services:
         - 8653
      restart: always
    telegraf:
-     image: telegraf
+     image: telegraf:1.21
      build: ./telegraf
      hostname: telegraf-loadgenerator
      container_name: telegraf
-     #network_mode: "container:influxdb"
      volumes:
        - /var/run/docker.sock:/var/run/docker.sock
-       # - "c:/:/rootfs/proc:ro"
-   #environment:
-       # - SYS_PATH_PREFIX=/rootfs
      restart: always
-   docker-dind:
-      image: docker:dind
-      volumes:
-        - docker-dind:/usr/local/bin
-        - /var/run/docker.sock:/var/run/docker.sock
-      container_name: docker-dind
-      privileged: true
-      restart: always
    jenkins:
-      image: jenkins/jenkins
+      image: jenkins/jenkins:lts
       build: ./jenkins
-      depends_on:
-       - docker-dind
       container_name: jenkins
       ports:
        - "8181:8080"
        - "50000:50000"
       environment:
-      # JENKINS_URL_CONFIG variable is used to set jenkins_url variable in jenkins global configuration.
-      # This url will be used to create links to jenkins builds in grafana dashboards, default is http://127.0.0.1:8181/
-      # Slash '/' should be escaped with '\' 
-      # - JENKINS_URL_CONFIG=http:\/\/127.0.0.1:8181\/
-      # JENKINS_GRAFANA_URL is used for generating link to grafana report in jenkins job description
-      # default value is 127.0.0.1:8857
-      # - JENKINS_GRAFANA_URL=127.0.0.1:8857
-      - JENKINS_ADMIN_LOGIN=admin
-      - JENKINS_ADMIN_PASSWORD=admin
+       - JENKINS_ADMIN_LOGIN=admin
+       - JENKINS_ADMIN_PASSWORD=admin
       volumes:
-        - docker-dind:/usr/local/bin/dind/
         - /var/run/docker.sock:/var/run/docker.sock
+        - /usr/bin/docker:/usr/bin/docker
         - jenkins-home:/var/jenkins_home
-        # if you want to run local tests uncomment line below and replace <jmeter-scenarios> on dir to your tests 
-        #- <path to local directory with tests>:/var/lib/jmeter-scenarios/
-        # you need to allow docker to access host drives
-        # https://blogs.msdn.microsoft.com/stevelasker/2016/06/14/configuring-docker-for-windows-volumes/
-        # currently tests will be fetched from ./jmeter/scenarios/ directory
         - ./jmeter/scenarios/:/var/lib/jmeter-scenarios/
+        - ./playwright:/playwright
+        - ./k6:/k6
+        - ./locust:/locust
       restart: always
-   portainer:
-      image: portainer/portainer
-      container_name: portainer
-      ports:
+   sonarqube:
+     image: sonarqube:community
+     container_name: sonarqube
+     ports:
        - "9000:9000"
-      volumes:
-        - /var/run/docker.sock:/var/run/docker.sock
-      restart: always
+     networks:
+       - sonarnet
+     environment:
+       - SONAR_JDBC_URL=jdbc:postgresql://db:5432/sonar
+       - SONAR_JDBC_USERNAME=sonar
+       - SONAR_JDBC_PASSWORD=sonar
+     volumes:
+       - sonarqube_data:/opt/sonarqube/data
+       - sonarqube_extensions:/opt/sonarqube/extensions
+       - sonarqube_logs:/opt/sonarqube/logs
+   db:
+     image: postgres:12
+     container_name: postgres
+     networks:
+       - sonarnet
+     environment:
+       - POSTGRES_USER=sonar
+       - POSTGRES_PASSWORD=sonar
+       - POSTGRES_DB=sonar
+     volumes:
+       - postgresql:/var/lib/postgresql
+       - postgresql_data:/var/lib/postgresql/data
    jmeter:
      container_name: jmeter
      build: ./jmeter
      image: "openjdk:8"
      entrypoint:
        - cat
+   locust:
+     image: locustio/locust
+     container_name: locust
+     ports:
+       - "8089:8089"
+     volumes:
+       - ./locust:/mnt/locust
+     command: -f /mnt/locust/locustfile.py
+   k6:
+     image: grafana/k6
+     container_name: k6
+     volumes:
+       - ./k6:/scripts
    influxdb-timeshift-proxy:
      container_name: influxdb-timeshift-proxy
      image: "node:alpine"
@@ -109,9 +118,17 @@ services:
      expose:
        - "8989"
      command: sh -c "npm i -d && npm run start"
+
+networks:
+  sonarnet:
+
 volumes:
     grafana-home:
     grafana-conf:
-    docker-dind:
     jenkins-home:
     influxdb:
+    sonarqube_data:
+    sonarqube_extensions:
+    sonarqube_logs:
+    postgresql:
+    postgresql_data:

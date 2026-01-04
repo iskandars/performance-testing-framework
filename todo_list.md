@@ -73,3 +73,4 @@
 - [x] add test name filtering in grafana
 - [x] gzip builds logs with compress build log plugin
 
+- [x] add Playwright UI testing for framework services and templates for demo interactions

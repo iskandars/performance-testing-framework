@@ -40,9 +40,12 @@ Framework consists of next services:
 - **Sitespeed.io**: set of tools for frontend load testing
 - **Graphite**: time series DB platform for metrics
 - **Jenkins**: continuous integration server for tests execution
-- **Portainer**: service for managing docker environment
+- **SonarQube**: static code analysis and quality gate
 - **Webpagetest**: private instance of webpagetest server for frontend tests execution
 - **Apache Jmeter**: tool for backend load testing
+- **k6**: modern load testing tool by Grafana
+- **Locust**: scalable user load testing tool in Python
+- **Playwright**: modern end-to-end UI testing
 
 ## Framework architecture:
 ![](https://github.com/serputko/performance-testing-framework/blob/master/docs/img/Framework%20structure.png)
@@ -87,11 +90,12 @@ docker-compose -f docker-compose-with-frontend.yml down
 All containers should be up and running
 
 ### Services endpoints
-- **jenkins** localhost:8181
-- **grafana** localhost:8857
-- **portainer** localhost:9000
-- **webpagetest server** localhost:80
-- **influxdb** localhost:8653
+- **jenkins** http://localhost:8181
+- **grafana** http://localhost:8857
+- **sonarqube** http://localhost:9000
+- **locust** http://localhost:8089
+- **webpagetest server** http://localhost:80
+- **influxdb** http://localhost:8653
 
 ## Jenkins
 
@@ -224,3 +228,66 @@ Frontend test deliverables:
 ![](https://github.com/serputko/performance-testing-framework/blob/master/docs/img/jenkins_frontendjob_sitespeed_html_report.png)
 - **webpagetest HTML report**
 ![](https://github.com/serputko/performance-testing-framework/blob/master/docs/img/jenkins_frontendjob_webpagetest_html_report.png)
+
+## Playwright UI Tests
+
+A set of UI health check tests has been added using Playwright to ensure all framework services are up and running.
+
+### Prerequisites
+- Node.js installed on your host machine.
+
+### Installation
+1. Navigate to the `playwright` directory:
+   ```bash
+   cd playwright
+   ```
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Install Playwright browsers:
+   ```bash
+   npx playwright install chromium
+   ```
+
+### Running Tests
+To run the UI health checks:
+```bash
+npm test
+```
+
+To run tests with UI mode:
+```bash
+npm run test:ui
+```
+
+These tests will verify access to Jenkins, Grafana, SonarQube, and WebPageTest server.
+
+## Full Performance Testing Pipeline
+
+A comprehensive Jenkins pipeline (`Jenkinsfile`) is included that demonstrates a full CI/CD performance testing flow:
+1. **Pull and Build**: Fetches the latest code from VCS.
+2. **Static Analysis**: Runs SonarQube to verify code quality.
+3. **UI Testing**: Executes Playwright tests for functional and performance health.
+4. **Load Testing (k6)**: High-performance load testing using JavaScript scripts.
+5. **Load Testing (Locust)**: Python-based scalable user load testing.
+6. **Load Testing (JMeter)**: Legacy and protocol-level load testing.
+
+### Jenkins Pipeline Job
+Access the **FullPipeline** job in Jenkins to trigger the entire flow.
+
+## Load Testing with k6
+Scripts are located in the `k6/` directory.
+Run locally: `k6 run k6/sample_test.js`
+In Jenkins: Automatically executed as part of the pipeline.
+
+## Load Testing with Locust
+Scripts are located in the `locust/` directory.
+Start the UI: `locust -f locust/locustfile.py` (Access at http://localhost:8089)
+Headless run: `locust -f locust/locustfile.py --headless -u 10 -r 2 -t 1m`
+
+## Static Code Analysis with SonarQube
+SonarQube is automatically started with the framework.
+Access: http://localhost:9000
+Analysis results from the pipeline will be pushed here.
+
